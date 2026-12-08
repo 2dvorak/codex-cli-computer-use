@@ -1,0 +1,60 @@
+#!/bin/sh
+# Stand-in for Desktop's bundled CLI (CODEX_CLI_PATH). Each App Server that Desktop launches also
+# gets a Unix listener, and the relay (stdio_relay.py) decides where Desktop's connection goes.
+# Every other invocation runs the real CLI.
+real="${CODEX_DESKTOP_HOST_REAL:-/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex}"
+node_repl=/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+serve=0
+for arg in "$@"; do
+  case "$arg" in
+    app-server) serve=1 ;;
+    daemon|proxy|generate-ts|generate-json-schema|help|-h|--help|--listen|--stdio|--print-startup-config|--startup-oauth|--startup-sign-out)
+      serve=0
+      break ;;
+  esac
+done
+if [ "$serve" = 0 ] || [ -t 0 ]; then
+  exec "$real" "$@"
+fi
+
+home="${CODEX_HOME:-$HOME/.codex}"
+control="$home/app-server-control"
+sock="$control/dh-$$.sock"
+# Set CODEX_DESKTOP_HOST_PERSIST=1 to keep sessions on the CLI's own daemon, which outlives Desktop.
+persistent=
+[ "${CODEX_DESKTOP_HOST_PERSIST:-}" = 1 ] && persistent="${CODEX_DESKTOP_HOST_PERSISTENT_SOCKET:-$control/app-server-control.sock}"
+mkdir -p "$control" "$home/log"
+printf '%s pid=%s args=%s\n' "$(date -u +%FT%TZ)" "$$" "$*" >>"$home/log/desktop-host-launch.log"
+
+# Desktop sets these for its bundled CLI. An overridden path skips them, so restore them here.
+export CODEX_APP_RUNTIME_CLI_PATH="$real"
+unset CODEX_CLI_PATH
+if [ -z "${CODEX_DESKTOP_HOST_REAL:-}" ] && [ -x "$node_repl" ]; then
+  set -- "$@" \
+    --plugin-mcp-launch-cwd unified-computer-use@openai-bundled cua_repl "$home" \
+    --mcp-launch-cwd node_repl "$node_repl" "$home" \
+    --mcp-launch-cwd artifact_session "$node_repl" "$home"
+fi
+
+# Desktop starts more than one App Server and restarts them, so each launch has its own socket.
+# Remove the sockets of servers that are gone.
+for stale in "$control"/dh-*.sock; do
+  pid=${stale##*/dh-}
+  kill -0 "${pid%.sock}" 2>/dev/null || rm -f "$stale"
+done
+
+# Fail open. With the file desktop-host-off next to the sockets, or a relay that cannot even be
+# parsed, Desktop gets the real CLI on its own stdio, as if Desktop Host were not installed.
+relay="${CODEX_DESKTOP_HOST_RELAY:-$here/stdio_relay.py}"
+if [ -e "$control/desktop-host-off" ] ||
+   ! /usr/bin/python3 -B -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$relay" 2>>"$home/log/desktop-host-relay.log"; then
+  printf '%s pid=%s relay skipped, running the real CLI directly\n' "$(date -u +%FT%TZ)" "$$" >>"$home/log/desktop-host-launch.log"
+  exec "$real" "$@"
+fi
+
+# The relay keeps Desktop's stdio. After exec it is a child of the real App Server, which keeps
+# Desktop -> codex -> node_repl as the process chain the browser host authorizes.
+/usr/bin/python3 -B "$relay" "$sock" $$ "$control" ${persistent:+"$persistent"} <&0 2>>"$home/log/desktop-host-relay.log" &
+exec "$real" "$@" --listen "unix://$sock" </dev/null >/dev/null

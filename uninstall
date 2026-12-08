@@ -1,0 +1,18 @@
+#!/bin/sh
+# Removes what ./install, ./persist-on and the off switch left on this macOS account. See README.md.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+label=local.codex-desktop-host.login
+uid=$(id -u)
+/bin/launchctl bootout "gui/$uid/$label" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$label.plist"
+# Leave the launchd values alone if something else set them.
+if [ "$(/bin/launchctl asuser "$uid" /bin/launchctl getenv CODEX_CLI_PATH)" = "$here/codex-desktop-host" ]; then
+  for name in CODEX_CLI_PATH CODEX_APP_SERVER_FORCE_CLI CODEX_DESKTOP_HOST_PERSIST; do
+    /bin/launchctl asuser "$uid" /bin/launchctl unsetenv "$name"
+  done
+fi
+control="${CODEX_HOME:-$HOME/.codex}/app-server-control"
+rm -f "$control/desktop-host-persist" "$control/desktop-host-off"
+echo "Desktop Host is removed. Quit ChatGPT with Cmd-Q and reopen it."
+echo "If ~/.zshrc sources shell.zsh from this folder, delete that line."

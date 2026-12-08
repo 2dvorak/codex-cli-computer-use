@@ -1,0 +1,8 @@
+#!/bin/sh
+# Turns off Desktop Host's persist mode. Sessions go back to Desktop's own server and the plugin's
+# own browser helper. Takes effect the next time ChatGPT starts. See README.md.
+set -eu
+marker="${CODEX_HOME:-$HOME/.codex}/app-server-control/desktop-host-persist"
+rm -f "$marker"
+/bin/launchctl asuser "$(id -u)" /bin/launchctl unsetenv CODEX_DESKTOP_HOST_PERSIST
+echo "Persist mode is off. Quit and reopen ChatGPT."

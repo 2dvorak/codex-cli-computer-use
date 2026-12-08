@@ -1,0 +1,9 @@
+#!/bin/sh
+# Turns on Desktop Host's persist mode: Desktop and CLI sessions share the CLI's own daemon, which
+# outlives Desktop, and the browser helper runs under Desktop through browser_bridge.py.
+# Takes effect the next time ChatGPT starts. See README.md.
+set -eu
+marker="${CODEX_HOME:-$HOME/.codex}/app-server-control/desktop-host-persist"
+mkdir -p "$(dirname "$marker")" && : >"$marker"
+/bin/launchctl asuser "$(id -u)" /bin/launchctl setenv CODEX_DESKTOP_HOST_PERSIST 1
+echo "Persist mode is on. Quit and reopen ChatGPT."

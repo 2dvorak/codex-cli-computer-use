@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template for ./install, which fills in the path of this folder. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.codex-desktop-host.login</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/path/to/desktop_host/codex-desktop-host-login</string>
+  </array>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

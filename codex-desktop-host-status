@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -B
+"""Read-only check of the Desktop Host setup. Prints one line per item and changes nothing."""
+import glob
+import os
+import plistlib
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import stdio_relay  # noqa: E402
+
+HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+CONTROL = os.path.join(HOME, "app-server-control")
+TESTED = "26.1201.41126"
+APP = "/Applications/ChatGPT.app"
+problems = 0
+
+
+def run(*command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def report(ok, text):
+    global problems
+    problems += ok is False
+    print({True: "ok   ", False: "FAIL ", None: "     "}[ok] + text)
+
+
+def launchd(name):
+    return run("/bin/launchctl", "asuser", str(os.getuid()), "/bin/launchctl", "getenv", name)
+
+
+def alive(link):
+    """The process id behind a dh-<pid>.sock link, if that process is running."""
+    try:
+        pid = int(os.readlink(os.path.join(CONTROL, link)).rsplit("-", 1)[1].split(".")[0])
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def processes():
+    rows = []
+    for line in run("/bin/ps", "-axo", "pid=,ppid=,command=").splitlines():
+        pid, parent, command = line.split(None, 2)
+        rows.append((int(pid), int(parent), command))
+    return rows
+
+
+def main():
+    stand_in = os.path.join(HERE, "codex-desktop-host")
+    cli, forced, persist = launchd("CODEX_CLI_PATH"), launchd("CODEX_APP_SERVER_FORCE_CLI"), launchd("CODEX_DESKTOP_HOST_PERSIST")
+    report(cli == stand_in, f"Desktop's CLI path is the stand-in ({cli or 'not set'})")
+    report(forced == "1", "Desktop is told to start its own App Server (CODEX_APP_SERVER_FORCE_CLI=1)")
+    report(None, f"persist mode: {'on' if persist == '1' else 'off'}"
+                 f"{'' if (persist == '1') == os.path.exists(os.path.join(CONTROL, 'desktop-host-persist')) else ' (differs from the marker file; the login job follows the marker)'}")
+    if os.path.exists(os.path.join(CONTROL, "desktop-host-off")):
+        report(None, "desktop-host-off exists: the next ChatGPT start runs without Desktop Host")
+    job = run("/bin/launchctl", "print", f"gui/{os.getuid()}/local.codex-desktop-host.login")
+    report(bool(job), "login job local.codex-desktop-host.login is loaded")
+
+    try:
+        with open(os.path.join(APP, "Contents", "Info.plist"), "rb") as stream:
+            version = plistlib.load(stream).get("CFBundleShortVersionString")
+    except OSError:
+        version = None
+    report(None if version == TESTED else False if version is None else None,
+           f"ChatGPT Desktop version {version}" + ("" if version == TESTED else f" (tested with {TESTED}; rerun the tests in README.md)"))
+
+    rows = processes()
+    desktop = [pid for pid, _, command in rows if command.startswith(APP + "/Contents/MacOS/")]
+    report(None, "ChatGPT Desktop is running" if desktop else "ChatGPT Desktop is not running")
+    spawner, joined = alive("desktop-spawner.sock"), alive("desktop-host.sock")
+    if desktop:
+        report(spawner is not None, f"App Server under Desktop for browser helpers (desktop-spawner.sock -> pid {spawner})")
+        relays = [pid for pid, parent, command in rows if "stdio_relay.py" in command and parent == spawner]
+        report(bool(relays), "relay is running for Desktop's main connection")
+    if persist == "1":
+        try:
+            sock = stdio_relay.connect(os.path.join(CONTROL, "app-server-control.sock"), 0)
+            stdio_relay.handshake(sock)
+            sock.close()
+            report(True, "CLI daemon answers on app-server-control.sock (sessions live here)")
+        except OSError as exc:
+            report(False, f"CLI daemon does not answer on app-server-control.sock: {exc}")
+        try:
+            with open(os.path.join(HOME, "config.toml")) as stream:
+                config = stream.read()
+        except OSError:
+            config = ""
+        report("browser_bridge.py" in config and "[mcp_servers.cua_repl]" in config,
+               "config.toml names the bridge as the cua_repl helper")
+        if desktop and joined:
+            report(False, "Desktop fell back to its own server (desktop-host.sock exists); see the relay log")
+    elif desktop:
+        report(joined is not None, f"CLI sessions can join Desktop's server (desktop-host.sock -> pid {joined})")
+
+    bridges = [pid for pid, _, command in rows if "browser_bridge.py" in command]
+    helpers = [(pid, parent) for pid, parent, command in rows if "node_repl --require-browser-access" in command]
+    under = [pid for pid, parent in helpers if parent == spawner]
+    report(None, f"{len(bridges)} bridge process(es); {len(under)} browser helper(s) under Desktop's App Server")
+    plugin = glob.glob(os.path.join(HOME, "plugins", "cache", "openai-bundled", "unified-computer-use", "*", ".mcp.json"))
+    report(bool(plugin), "the computer-use plugin's helper definition is installed")
+
+    log = os.path.join(HOME, "log", "desktop-host-relay.log")
+    try:
+        with open(log) as stream:
+            tail = stream.read().splitlines()[-5:]
+    except OSError:
+        tail = []
+    print(f"\nLast lines of {log}:")
+    for line in tail:
+        print("  " + line[:200])
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
