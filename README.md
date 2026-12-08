@@ -1,6 +1,6 @@
-# Desktop Host
+# codex-cli-computer-use
 
-Desktop Host lets Codex CLI sessions on macOS use the official Chrome tool of ChatGPT Desktop, and lets Desktop and the CLI share sessions.
+Chrome computer use for Codex CLI on macOS. The tool in this repository, Desktop Host, lets Codex CLI sessions use the official Chrome tool of ChatGPT Desktop, and lets Desktop and the CLI share sessions.
 
 It is an unofficial experiment and is not affiliated with OpenAI. It depends on how one version of ChatGPT Desktop starts its Codex App Server, so an update to ChatGPT can break it. Read [Security](#security) before installing: it weakens a check that ChatGPT Desktop makes on purpose.
 
@@ -24,8 +24,8 @@ With Desktop Host installed:
 ## Install
 
 ```sh
-git clone <repository URL> desktop-host
-cd desktop-host
+git clone https://github.com/2dvorak/codex-cli-computer-use
+cd codex-cli-computer-use
 ./install
 ```
 
@@ -48,7 +48,7 @@ codex --remote "unix://$HOME/.codex/app-server-control/desktop-host.sock"
 To make plain `codex` do this, add the following line to `~/.zshrc`, after any other definition of `codex`:
 
 ```sh
-source /path/to/desktop-host/shell.zsh
+source /path/to/codex-cli-computer-use/shell.zsh
 ```
 
 While Desktop's server is up, `codex`, `codex resume` and `codex fork` then join it. Every other command, `codex --no-daemon` and `command codex` run as before.
