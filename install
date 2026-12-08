@@ -14,7 +14,7 @@ mkdir -p "$HOME/Library/LaunchAgents"
 cp "$here/$label.plist" "$plist"
 /usr/bin/plutil -remove ProgramArguments.0 "$plist"
 /usr/bin/plutil -insert ProgramArguments.0 -string "$here/codex-desktop-host-login" "$plist"
-# The job runs once when it is loaded and sets the launchd values for this login session.
+# The job sets the launchd values at each login.
 /bin/launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
 loaded=0
 for _ in 1 2 3 4 5; do
@@ -22,4 +22,7 @@ for _ in 1 2 3 4 5; do
   sleep 1
 done
 [ "$loaded" = 1 ] || { echo "launchctl could not load $plist" >&2; exit 1; }
+# The job sets the values in the background. Run it here as well, so that they are set before
+# ChatGPT is reopened.
+/bin/launchctl asuser "$(id -u)" "$here/codex-desktop-host-login"
 echo "Desktop Host is installed. Quit ChatGPT with Cmd-Q and reopen it, then run ./codex-desktop-host-status."

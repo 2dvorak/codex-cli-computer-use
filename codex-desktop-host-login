@@ -4,7 +4,8 @@
 # its Chrome access. It sets two or three launchd environment values and exits. Nothing keeps running.
 host=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/codex-desktop-host
 [ -x "$host" ] || exit 0
-/bin/launchctl setenv CODEX_CLI_PATH "$host" && /bin/launchctl setenv CODEX_APP_SERVER_FORCE_CLI 1
+# This order keeps ChatGPT working if it starts between the two calls.
+/bin/launchctl setenv CODEX_APP_SERVER_FORCE_CLI 1 && /bin/launchctl setenv CODEX_CLI_PATH "$host"
 # Persist mode stays on across logins while persist-on's marker file exists.
 if [ -e "${CODEX_HOME:-$HOME/.codex}/app-server-control/desktop-host-persist" ]; then
   /bin/launchctl setenv CODEX_DESKTOP_HOST_PERSIST 1
