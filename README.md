@@ -119,6 +119,12 @@ The sockets are in `~/.codex/app-server-control`, which only your account can re
 
 Desktop Host does not modify ChatGPT Desktop or the Codex CLI, and the helper that talks to the browser is OpenAI's own, unchanged.
 
+## Related project
+
+[codex-multi-access](https://github.com/2dvorak/codex-multi-access) shares a live Codex session between the CLI, ChatGPT Desktop and ChatGPT Mobile Remote by connecting Desktop to the CLI daemon. With that route on, no session runs under the Desktop app, so the official Chrome tool stops working in Desktop as well as in the CLI. Desktop Host shares sessions the other way round, which keeps the Chrome tool.
+
+The two do not stack. While Desktop Host is installed, Desktop ignores the multi-access route. After `./uninstall`, an installed multi-access route takes over again. Mobile Remote has not been tested with Desktop Host.
+
 ## Test
 
 ```sh
