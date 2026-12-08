@@ -123,7 +123,13 @@ Desktop Host does not modify ChatGPT Desktop or the Codex CLI, and the helper th
 
 [codex-multi-access](https://github.com/2dvorak/codex-multi-access) shares a live Codex session between the CLI, ChatGPT Desktop and ChatGPT Mobile Remote by connecting Desktop to the CLI daemon. With that route on, no session runs under the Desktop app, so the official Chrome tool stops working in Desktop as well as in the CLI. Desktop Host shares sessions the other way round, which keeps the Chrome tool.
 
-The two do not stack. While Desktop Host is installed, Desktop ignores the multi-access route. After `./uninstall`, an installed multi-access route takes over again. Mobile Remote has not been tested with Desktop Host.
+Both can be installed at the same time. While Desktop Host is on, Desktop connects through Desktop Host and ignores the connection setting that multi-access made.
+
+- **Persist mode.** Desktop and the CLI share the sessions on the CLI daemon, as they do under multi-access, and the Chrome tool works in both.
+- **Basic mode.** Sessions live on Desktop's own server. Sessions on the CLI daemon are not shared with Desktop.
+- **After `./uninstall`.** The multi-access connection takes over again.
+
+Mobile Remote has not been tested with Desktop Host.
 
 ## Test
 
